@@ -27,3 +27,22 @@ class Inference:
 
         return inferred_facts
 
+class Manoir:
+    def __init__(self):
+        self.rooms = {
+            'Salon': {'est': 'Salle à manger', 'nord': 'Hall'},
+            'Salle à manger': {'ouest': 'Salon', 'nord': 'Cuisine'},
+            'Cuisine': {'sud': 'Salle à manger'},
+            'Hall': {'sud': 'Salon', 'est': 'Bureau', 'ouest': 'Bibliothèque'},
+            'Bureau': {'ouest': 'Hall'},
+            'Bibliothèque': {'est': 'Hall'}
+        }
+
+    def get_next_room(self, current_room, direction):
+        if current_room in self.rooms and direction in self.rooms[current_room]:
+            return self.rooms[current_room][direction]
+        return None
+
+class Enqueteur:
+    def __init__(self, start_room='Hall'):
+        self.current_room = start_room
