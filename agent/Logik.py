@@ -1,102 +1,123 @@
-class KB:
-    """Base de connaissance simple avec faits et règles d'inférence."""
+"""
+Base de connaissance et moteur d'inference du scenario, en logique du premier
+ordre (variables + unification) via aima.logic.FolKB - le moteur fourni par
+le cours (voir 3-3_reasoning_system/Reasoning System.ipynb pour l'exemple
+original). Ce fichier adapte ce moteur a notre scenario et expose quelques
+requetes toutes faites pour le reste de l'equipe.
+"""
 
-    def __init__(self):
-        self.facts = set()
-        self.rules = []
+import os
+import sys
 
-    def add_fact(self, fact):
-        """Ajoute un fait si ce n'est pas déjà présent."""
-        self.facts.add(fact)
+AIMA_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "3-3_reasoning_system"))
+if AIMA_ROOT not in sys.path:
+    sys.path.insert(0, AIMA_ROOT)
 
-    def add_rule(self, conditions, conclusion, name=None):
-        """Ajoute une règle d'inférence.
-
-        conditions: liste de faits requis
-        conclusion: fait déduit lorsque toutes les conditions sont vraies
-        name: étiquette optionnelle pour la règle
-        """
-        rule = {
-            'name': name,
-            'conditions': tuple(conditions),
-            'conclusion': conclusion,
-        }
-        self.rules.append(rule)
-
-    def query(self, fact):
-        """Vérifie si un fait est déjà connu."""
-        return fact in self.facts
-
-    def get_facts(self):
-        return set(self.facts)
-
-    def __repr__(self):
-        return f"KB(facts={len(self.facts)}, rules={len(self.rules)})"
-
-
-class InferenceEngine:
-    """Moteur d'inférence par chaînage avant (forward chaining)."""
-
-    def __init__(self, kb: KB):
-        self.kb = kb
-
-    def forward_chain(self, max_iterations=100):
-        """Déduit de nouveaux faits jusqu'à stabilisation."""
-        inferred_facts = set(self.kb.get_facts())
-        iteration = 0
-
-        while iteration < max_iterations:
-            iteration += 1
-            new_facts = set()
-
-            for rule in self.kb.rules:
-                if all(condition in inferred_facts for condition in rule['conditions']):
-                    conclusion = rule['conclusion']
-                    if conclusion not in inferred_facts:
-                        new_facts.add(conclusion)
-                        print(f"Règle appliquée: {rule.get('name') or 'unnamed'} -> {conclusion}")
-
-            if not new_facts:
-                break
-
-            inferred_facts.update(new_facts)
-
-        return inferred_facts
-
+from aima.logic import FolKB, fol_bc_ask, expr, x, variables
 
 import facts
 import rules
 
 
-def build_kb_from_files():
-    kb = KB()
+class CrimeKB:
+    """Base de connaissance du monde du crime : facts.py + rules.py, plus les requetes."""
 
-    for fact in facts.FACTS:
-        kb.add_fact(fact)
+    def __init__(self, persons, weapons, rooms):
+        self.persons = persons
+        self.weapons = weapons
+        self.rooms = rooms
+        self.KB = FolKB()
+        self._declareEntities()
+        for rule in rules.RULES:
+            self.tell(rule)
 
-    for rule in rules.RULES:
-        kb.add_rule(
-            conditions=rule['conditions'],
-            conclusion=rule['conclusion'],
-            name=rule.get('name'),
-        )
+    def _declareEntities(self):
+        # Personne/Arme/Piece pour chaque entite, + les faits "different" deux a
+        # deux : FolKB n'accepte pas la negation, donc les regles comparent les
+        # pieces/armes via PieceDifferente/ArmeDifferente plutot que par !=.
+        for person in self.persons:
+            self.tell(f"Personne({person})")
+        for weapon in self.weapons:
+            self.tell(f"Arme({weapon})")
+        for room in self.rooms:
+            self.tell(f"Piece({room})")
 
-    return kb
+        for r1 in self.rooms:
+            for r2 in self.rooms:
+                if r1 != r2:
+                    self.tell(f"PieceDifferente({r1},{r2})")
+        for w1 in self.weapons:
+            for w2 in self.weapons:
+                if w1 != w2:
+                    self.tell(f"ArmeDifferente({w1},{w2})")
+
+    def tell(self, sentence):
+        self.KB.tell(expr(sentence) if isinstance(sentence, str) else sentence)
+
+    def ask(self, query):
+        return self.KB.ask(expr(query) if isinstance(query, str) else query)
+
+    def askAll(self, query):
+        # Quand la requete a une seule variable libre (le cas normal, ex.
+        # "Suspect(x)"), on renvoie directement les valeurs plutot que les
+        # dictionnaires de substitution au complet.
+        q = expr(query) if isinstance(query, str) else query
+        qVars = list(variables(q))
+        results = []
+        for sub in fol_bc_ask(self.KB, q):
+            value = sub.get(qVars[0]) if len(qVars) == 1 else sub
+            if value is not None and value not in results:
+                results.append(value)
+        return results
+
+    # requetes toutes faites pour le reste de l'equipe (dialogue, questions, TTS)
+    def getVictim(self):
+        result = self.ask("Victime(x)")
+        return result[x] if result is not False else None
+
+    def getCrimeRoom(self):
+        result = self.ask("PieceCrime(x)")
+        return result[x] if result is not False else None
+
+    def getCrimeWeapon(self):
+        result = self.ask("ArmeCrime(x)")
+        return result[x] if result is not False else None
+
+    def getCrimeHour(self):
+        result = self.ask("HeureCrime(x)")
+        return result[x] if result is not False else None
+
+    def getSuspects(self):
+        return self.askAll("Suspect(x)")
+
+    def getInnocents(self):
+        return self.askAll("Innocent(x)")
+
+
+def buildKB():
+    """Construit la KB a partir de facts.py/rules.py et deduit UneHeureApresCrime."""
+    KB = CrimeKB(facts.PERSONS, facts.WEAPONS, facts.ROOMS)
+
+    for fact in facts.BASE_FACTS:
+        KB.tell(fact)
+
+    crimeHour = KB.getCrimeHour()
+    if crimeHour is not None:
+        KB.tell(f"UneHeureApresCrime({crimeHour + 1})")
+
+    return KB
 
 
 if __name__ == "__main__":
-    kb = build_kb_from_files()
-    engine = InferenceEngine(kb)
+    KB = buildKB()
 
-    print("Faits initiaux:")
-    for fact in sorted(kb.get_facts()):
+    print("Faits de depart:")
+    for fact in facts.BASE_FACTS:
         print(" -", fact)
 
-    inferred = engine.forward_chain()
-
-    print("\nFaits après inférence:")
-    for fact in sorted(inferred):
-        print(" -", fact)
-
-    print("\nFait suspect_possible MlleRose ?", ("suspect_possible", "MlleRose") in inferred)
-
+    print("\nVictime :", KB.getVictim())
+    print("Piece du crime :", KB.getCrimeRoom())
+    print("Heure du crime :", KB.getCrimeHour())
+    print("Arme du crime :", KB.getCrimeWeapon())
+    print("Suspects :", KB.getSuspects())
+    print("Innocents :", KB.getInnocents())

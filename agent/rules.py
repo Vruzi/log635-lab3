@@ -1,42 +1,33 @@
-# Fichier de règles modifiables pour le module Logik
-# Chaque règle est un dictionnaire avec :
-# - conditions : liste de faits requis
-# - conclusion : fait déduit
-# - name : nom optionnel de la règle
+"""
+Purpose: FOL inference rules for the crime KB, as "A(x) & B(x,y) ==> C(y)" strings.
+Example: RULES[0] -> "EstMort(x) & Personne_Piece(x, y) ==> PieceCrime(y)"
+"""
 
 RULES = [
-    {
-        "name": "Suspect quand personne et arme sont dans la même pièce",
-        "conditions": [
-            ("est_dans", "MlleRose", "Cuisine"),
-            ("arme_dans", "Couteau", "Cuisine"),
-        ],
-        "conclusion": ("suspect_possible", "MlleRose"),
-    },
-    {
-        "name": "Suspect possible pour Colonel Moutarde",
-        "conditions": [
-            ("est_dans", "ColonelMoutarde", "Salon"),
-            ("arme_dans", "Revolver", "Salon"),
-        ],
-        "conclusion": ("suspect_possible", "ColonelMoutarde"),
-    },
-    {
-        "name": "Suspect principal si motif connu",
-        "conditions": [
-            ("a_motif", "ProfPlum"),
-            ("est_dans", "ProfPlum", "Bibliotheque"),
-        ],
-        "conclusion": ("suspect_principal", "ProfPlum"),
-    },
-]
+    # Piece du crime : ou la victime a ete trouvee
+    "EstMort(x) & Personne_Piece(x, y) ==> PieceCrime(y)",
 
-# Tu peux ajouter des règles ici. Par exemple :
-# {
-#     "name": "Regle exemple",
-#     "conditions": [
-#         ("est_dans", "X", "P"),
-#         ("arme_dans", "A", "P"),
-#     ],
-#     "conclusion": ("suspect_possible", "X"),
-# },
+    # Arme du crime : trouvee dans la piece du crime, marque au cou = corde,
+    # marque a la tete = objet contondant (chandelier ou matraque)
+    "PieceCrime(x) & Arme(y) & Arme_Piece(y, x) ==> ArmeCrime(y)",
+    "EstMort(x) & MarqueCou(x) ==> ArmeCrime(Corde)",
+    "EstMort(x) & MarqueTete(x) ==> ArmeCrime(Chandelier)",
+    "EstMort(x) & MarqueTete(x) ==> ArmeCrime(Matraque)",
+
+    # Victime : ni suspecte ni coupable
+    "EstMort(x) ==> Victime(x)",
+    "EstMort(x) ==> Innocent(x)",
+
+    # Suspect : vivant + en possession de l'arme du crime
+    "EstVivant(p) & ArmeCrime(a) & Possede(p, a) ==> Suspect(p)",
+
+    # Suspect : vivant, vu 1h apres dans une autre piece contenant l'arme du crime
+    ("EstVivant(p) & UneHeureApresCrime(h1) & Personne_Piece_Heure(p,r2,h1)"
+     " & PieceCrime(r1) & PieceDifferente(r1,r2)"
+     " & ArmeCrime(a) & Arme_Piece(a,r2) ==> Suspect(p)"),
+
+    # Innocent : vivant, vu 1h apres dans une piece avec une arme differente
+    ("EstVivant(p) & UneHeureApresCrime(h1) & Personne_Piece_Heure(p,r2,h1)"
+     " & PieceCrime(r1) & PieceDifferente(r1,r2)"
+     " & ArmeCrime(a1) & Arme_Piece(a2,r2) & ArmeDifferente(a1,a2) ==> Innocent(p)"),
+]
