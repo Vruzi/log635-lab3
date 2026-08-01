@@ -1,5 +1,5 @@
 """
-Purpose: World entities and starting facts for the crime KB (FOL strings).
+Purpose: World entities and facts for the crime KB.
 Example: PERSONS[0] -> "MlleRose"
 """
 
@@ -8,7 +8,7 @@ WEAPONS = ["Couteau", "Revolver", "Corde", "Chandelier", "Matraque"]
 ROOMS = ["Cuisine", "Salon", "Bibliotheque", "Bureau", "Cave"]
 
 BASE_FACTS = [
-    # Ce qui a ete constate
+    # Les faits divers
     "Personne_Piece(MlleRose, Cuisine)",
     "Personne_Piece(ColonelMoutarde, Salon)",
     "Personne_Piece(ProfPlum, Bibliotheque)",
@@ -20,7 +20,7 @@ BASE_FACTS = [
     "Arme_Piece(Chandelier, Cave)",
     "Possede(MmeLeblanc, Corde)",
 
-    # La victime
+    # Les faits relier au crime
     "EstMort(MlleRose)",
     "MarqueCou(MlleRose)",
     "EstVivant(ColonelMoutarde)",
@@ -29,7 +29,7 @@ BASE_FACTS = [
     "EstVivant(MmePervenche)",
     "EstVivant(MonsieurOlive)",
 
-    # Chronologie (+1h calcule dans buildKB)
+    # Chronologie
     "HeureCrime(9)",
     "Personne_Piece_Heure(ColonelMoutarde, Salon, 10)",
     "Personne_Piece_Heure(ProfPlum, Bibliotheque, 10)",

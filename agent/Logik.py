@@ -1,11 +1,3 @@
-"""
-Base de connaissance et moteur d'inference du scenario, en logique du premier
-ordre (variables + unification) via aima.logic.FolKB - le moteur fourni par
-le cours (voir 3-3_reasoning_system/Reasoning System.ipynb pour l'exemple
-original). Ce fichier adapte ce moteur a notre scenario et expose quelques
-requetes toutes faites pour le reste de l'equipe.
-"""
-
 import os
 import sys
 
@@ -20,7 +12,7 @@ import rules
 
 
 class CrimeKB:
-    """Base de connaissance du monde du crime : facts.py + rules.py, plus les requetes."""
+    """Base de connaissance du monde / facts.py + rules.py + les requetes."""
 
     def __init__(self, persons, weapons, rooms):
         self.persons = persons
@@ -32,9 +24,6 @@ class CrimeKB:
             self.tell(rule)
 
     def _declareEntities(self):
-        # Personne/Arme/Piece pour chaque entite, + les faits "different" deux a
-        # deux : FolKB n'accepte pas la negation, donc les regles comparent les
-        # pieces/armes via PieceDifferente/ArmeDifferente plutot que par !=.
         for person in self.persons:
             self.tell(f"Personne({person})")
         for weapon in self.weapons:
@@ -58,9 +47,6 @@ class CrimeKB:
         return self.KB.ask(expr(query) if isinstance(query, str) else query)
 
     def askAll(self, query):
-        # Quand la requete a une seule variable libre (le cas normal, ex.
-        # "Suspect(x)"), on renvoie directement les valeurs plutot que les
-        # dictionnaires de substitution au complet.
         q = expr(query) if isinstance(query, str) else query
         qVars = list(variables(q))
         results = []
@@ -70,7 +56,6 @@ class CrimeKB:
                 results.append(value)
         return results
 
-    # requetes toutes faites pour le reste de l'equipe (dialogue, questions, TTS)
     def getVictim(self):
         result = self.ask("Victime(x)")
         return result[x] if result is not False else None

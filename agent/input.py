@@ -2,6 +2,7 @@ import os
 import nltk
 from nltk import load_parser
 from logic import Manoir, Enqueteur
+from Logik import buildKB
 
 
 dossier_grammaires = os.path.abspath('../3-3_reasoning_system/grammars')
@@ -9,14 +10,18 @@ if dossier_grammaires not in nltk.data.path:
     nltk.data.path.append(dossier_grammaires)
 
 fichiers_grammaire = [
-    'arme_piece.fcfg', 
-    'personne_marque.fcfg', 
-    'personne_morte_heure.fcfg', 
-    'personne_morte.fcfg', 
-    'personne_piece_heure.fcfg', 
-    'personne_piece.fcfg', 
+    'arme_piece.fcfg',
+    'personne_marque.fcfg',
+    'personne_morte_heure.fcfg',
+    'personne_morte.fcfg',
+    'personne_piece_heure.fcfg',
+    'personne_piece.fcfg',
     'personne_vivant.fcfg'
 ]
+
+AIDE = """
+Deplacement : nord, sud, est, ouest (ou z, s, q, d), ou les fleches du clavier.
+"""
 
 def analyser_input_utilisateur(enqueteur, manoir):
     entree = input(f"Vous êtes dans : {enqueteur.current_room}. Que faites-vous ? ")
@@ -54,6 +59,9 @@ def analyser_input_utilisateur(enqueteur, manoir):
     if entree.lower() == 'quitter':
         print("Fin de l'enquête. Au revoir !")
         exit()
+    if entree.lower() in ["aide", "help", "?"]:
+        print(AIDE)
+        return None
 
     # Logique d'analyse des indices (si ce n'était pas un déplacement)
     tokens = entree.split()
@@ -81,15 +89,18 @@ def analyser_input_utilisateur(enqueteur, manoir):
 if __name__ == "__main__":
     manoir = Manoir()
     enqueteur = Enqueteur(start_room='Hall')
-    
+    kb = buildKB()
+
     print("Bienvenue dans l'enquête du Manoir Astier !")
     print("Utilisez les commandes nord, sud, est, ouest (ou z, s, q, d) pour vous déplacer.")
     print("Entrez des indices pour les analyser.")
-    print("Entrez 'quitter' pour terminer le jeu.")
+    print("Entrez 'quitter' pour terminer le jeu, ou 'aide' pour la liste des commandes.")
 
     while True:
         fait = analyser_input_utilisateur(enqueteur, manoir)
         if fait:
-            # Fait à ajouter à la base de connaissances
+            # À valider
+            # ajoute a la base de connaissances) :
+            kb.tell(str(fait))
             print(f"Nouveau fait ajouté à la base de connaissances : {fait}")
         
