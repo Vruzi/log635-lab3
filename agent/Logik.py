@@ -79,6 +79,19 @@ class CrimeKB:
         return self.askAll("Innocent(x)")
 
 
+class Enqueteur:
+    """Position du joueur dans le manoir ; se deplace via facts.ROOM_GRAPH (a/s/d/w)."""
+
+    def __init__(self, start_room=None):
+        self.current_room = start_room or facts.ROOMS[0]
+
+    def move(self, direction):
+        next_room = facts.ROOM_GRAPH.get(self.current_room, {}).get(direction)
+        if next_room:
+            self.current_room = next_room
+        return next_room
+
+
 def buildKB():
     """Construit la KB a partir de facts.py/rules.py et deduit UneHeureApresCrime."""
     KB = CrimeKB(facts.PERSONS, facts.WEAPONS, facts.ROOMS)

@@ -7,6 +7,17 @@ PERSONS = ["MlleRose", "ColonelMoutarde", "ProfPlum", "MmeLeblanc", "MmePervench
 WEAPONS = ["Couteau", "Revolver", "Corde", "Chandelier", "Matraque"]
 ROOMS = ["Cuisine", "Salon", "Bibliotheque", "Bureau", "Cave"]
 
+# Graphe de deplacement (touches a/s/d/w) entre les pieces : un anneau complet
+# (d = sens horaire, a = sens anti-horaire) donc on peut naviguer en boucle,
+# plus un raccourci Cuisine <-> Bibliotheque (s / w).
+ROOM_GRAPH = {
+    "Cuisine": {"d": "Salon", "a": "Cave", "s": "Bibliotheque"},
+    "Salon": {"d": "Bibliotheque", "a": "Cuisine"},
+    "Bibliotheque": {"d": "Bureau", "a": "Salon", "w": "Cuisine"},
+    "Bureau": {"d": "Cave", "a": "Bibliotheque"},
+    "Cave": {"d": "Cuisine", "a": "Bureau"},
+}
+
 BASE_FACTS = [
     # Les faits divers
     "Personne_Piece(MlleRose, Cuisine)",
