@@ -1,3 +1,4 @@
 mon_env/
 .DS_Store
 **/__pycache__/
+**/aima/__pycache__/

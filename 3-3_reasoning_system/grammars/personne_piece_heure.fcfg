@@ -14,6 +14,8 @@ Npiece[SEM=<Cuisine>] -> 'cuisine'
 Npiece[SEM=<Salon>] -> 'salon'
 Npiece[SEM=<Bureau>] -> 'bureau'
 Npiece[SEM=<Garage>] -> 'garage'
+Npiece[SEM=<Bibliotheque>] -> 'bibliotheque'
+Npiece[SEM=<Cave>] -> 'cave'
 
 Nprop[SEM=<Mustard>] -> 'Mustard'
 Nprop[SEM=<Peacock>] -> 'Peacock'

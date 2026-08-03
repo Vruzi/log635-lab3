@@ -1,9 +1,11 @@
+import argparse
 import os
 import sys
 import unicodedata
 import nltk
 from nltk import load_parser
 from Logik import buildKB, Enqueteur
+from ascii_map import render_map
 
 sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
@@ -26,6 +28,8 @@ AIDE = """
 Deplacement : a, s, d, w, ou les fleches du clavier.
 Questions fixes : suspect / meurtrier / coupable, innocent, victime, arme, piece, heure, bilan.
 Questions dynamiques : "qui possede <arme>", "qui est dans <piece>", "ou est <personne>".
+Actions d'enquete : "examiner <personne>" (corps), "interroger <personne>" (alibi).
+Carte : "carte" ou "map" -- affiche ce que vous avez decouvert jusqu'ici.
 """
 
 def sans_accents(texte):
@@ -40,6 +44,25 @@ def trouve_entite(texte_normalise, noms):
         if sans_accents(nom).lower() in mots:
             return nom
     return None
+
+
+def poser_question_oui_non(question):
+    try:
+        from tts import parler, ecouter
+        parler(question)
+        reponse = ecouter()
+        if reponse:
+            reponse_norm = sans_accents(reponse).lower()
+            if "oui" in reponse_norm:
+                return True
+            if "non" in reponse_norm:
+                return False
+    except Exception:
+        pass
+
+    reponse = input(f"{question} (oui/non) ")
+    return sans_accents(reponse).strip().lower().startswith("o")
+
 
 def investigation(texte, kb):
     texte_norm = sans_accents(texte).lower()
@@ -98,7 +121,37 @@ def investigation(texte, kb):
 
     return None
 
-def analyser_input_utilisateur(enqueteur, kb):
+
+def action_enquete(texte, world, discovery, current_room=None):
+    # Actions qui font progresser la decouverte : examiner un corps,
+    # interroger un suspect. Retourne un message ou None si `texte` ne
+    # correspond à aucune de ces actions.
+    texte_norm = sans_accents(texte).lower()
+    personne = trouve_entite(texte_norm, world.persons)
+
+    parle_examiner = texte_norm.startswith("examin")  # examine/examiner/examinez
+
+    if parle_examiner:
+        # Pas de nom donne ("examine corps") : par defaut, le corps de la
+        # victime si elle a deja ete decouverte dans la piece courante.
+        if not personne:
+            if current_room == world.person_room.get(world.victim):
+                personne = world.victim
+        if personne:
+            resultat = discovery.examine_body(personne, poser_question_oui_non)
+            return resultat or f"Rien a examiner chez {personne}."
+        return "Examiner qui ou quoi, exactement ?"
+
+    if texte_norm.startswith("interrog"):  # interroge/interroger/interrogez
+        if personne:
+            resultat = discovery.interrogate_alibi(personne, poser_question_oui_non)
+            return resultat or f"{personne} n'a rien de plus a dire."
+        return "Interroger qui, exactement ?"
+
+    return None
+
+
+def analyser_input_utilisateur(enqueteur, kb, world, discovery):
     entree = input(f"Vous êtes dans : {enqueteur.current_room}. Que faites-vous ? ")
 
     mapping_fleches = {
@@ -113,12 +166,13 @@ def analyser_input_utilisateur(enqueteur, kb):
             entree = direction
             break
 
-
     if entree.lower() in ["a", "s", "d", "w"]:
         next_room = enqueteur.move(entree.lower())
 
         if next_room:
             print(f"Vous entrez dans : {enqueteur.current_room}")
+            for message in discovery.on_enter_room(enqueteur.current_room):
+                print(" ", message)
         else:
             print("Il n'y a pas de passage dans cette direction.")
 
@@ -129,27 +183,39 @@ def analyser_input_utilisateur(enqueteur, kb):
     if entree.lower() in ["aide", "help", "?"]:
         print(AIDE)
         return None
+    if entree.lower() in ["carte", "map"]:
+        print(render_map(kb, discovery, enqueteur.current_room, world.room_graph))
+        return None
+
+    action = action_enquete(entree, world, discovery, current_room=enqueteur.current_room)
+    if action is not None:
+        print(action)
+        return None
 
     reponse = investigation(entree, kb)
     if reponse is not None:
         print(reponse)
         return None
 
-    # Logique d'analyse des indices (si ce n'était pas un déplacement)
+    # Logique d'analyse des indices (si ce n'etait pas un deplacement/une
+    # action/une question) : un indice ecrit/vocal est parsé par la
+    # grammaire, puis valide contre le world avant d'être
+    # transmis a la KB. Un indice faux ou hors-sujet est ignore.
     tokens = entree.split()
 
     for fichier_grammaire in fichiers_grammaire:
         try:
-
             analyseur = load_parser(fichier_grammaire, trace=0)
             arbres = list(analyseur.parse(tokens))
 
             if len(arbres) > 0:
                 for arbre in arbres:
                     fait_logique = arbre.label()['SEM']
+                    message = discovery.tell_clue(str(fait_logique))
                     print(f"Indice compris grâce à {fichier_grammaire} -> {fait_logique}")
-                    return fait_logique 
-                    
+                    print(message)
+                    return None
+
         except ValueError as e:
             if "Grammar does not cover" not in str(e):
                 print(f"Erreur de syntaxe dans {fichier_grammaire} : {e}")
@@ -158,20 +224,28 @@ def analyser_input_utilisateur(enqueteur, kb):
     print("Désolé, je n'ai pas compris cet indice avec mes règles actuelles.")
     return None
 
+
 if __name__ == "__main__":
-    enqueteur = Enqueteur()
-    kb = buildKB()
+    parser = argparse.ArgumentParser(description="Enquete du Manoir Astier")
+    parser.add_argument(
+        "seed", nargs="?", type=int, default=None,
+        help="Seed pour rejouer une enquete precise (omis = enquete aleatoire)")
+    args = parser.parse_args()
+
+    kb, world, discovery = buildKB(args.seed)
+    enqueteur = Enqueteur(world.room_graph)
 
     print("Bienvenue dans l'enquête du Manoir Astier !")
+    print(f"Seed de cette enquête : {world.seed}  "
+          f"(relancer avec 'python input.py {world.seed}' pour la rejouer)")
     print("Utilisez les commandes a, s, d, w (ou les touches fléchées) pour vous déplacer.")
-    print("Entrez des indices pour les analyser.")
+    print("Entrez des indices pour les analyser, 'examiner <personne>' ou 'interroger <personne>'.")
     print("Entrez 'quitter' pour terminer le jeu, ou 'aide' pour la liste des commandes.")
 
+    # Reveler ce qui se trouve dans la piece de depart, comme si le joueur
+    # venait d'y entrer.
+    for message in discovery.on_enter_room(enqueteur.current_room):
+        print(" ", message)
+
     while True:
-        fait = analyser_input_utilisateur(enqueteur, kb)
-        if fait:
-            # À valider
-            # ajoute a la base de connaissances) :
-            kb.tell(str(fait))
-            print(f"Nouveau fait ajouté à la base de connaissances : {fait}")
-        
+        analyser_input_utilisateur(enqueteur, kb, world, discovery)
