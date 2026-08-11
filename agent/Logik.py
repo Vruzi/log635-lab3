@@ -9,6 +9,8 @@ from aima.logic import FolKB, fol_bc_ask, expr, x, variables
 
 import facts
 import rules
+from world import World
+from discovery import Discovery
 
 
 class CrimeKB:
@@ -80,38 +82,56 @@ class CrimeKB:
 
 
 class Enqueteur:
-    """Position du joueur dans le manoir ; se deplace via facts.ROOM_GRAPH (a/s/d/w)."""
+    """Position du joueur dans le manoir ; se deplace via un room_graph
+    (a/s/d/w) fourni par le World courant dynamique."""
 
-    def __init__(self, start_room=None):
-        self.current_room = start_room or facts.ROOMS[0]
+    def __init__(self, room_graph, start_room=None):
+        self.room_graph = room_graph
+        self.current_room = start_room or next(iter(room_graph))
 
     def move(self, direction):
-        next_room = facts.ROOM_GRAPH.get(self.current_room, {}).get(direction)
+        next_room = self.room_graph.get(self.current_room, {}).get(direction)
         if next_room:
             self.current_room = next_room
         return next_room
 
 
-def buildKB():
-    """Construit la KB a partir de facts.py/rules.py et deduit UneHeureApresCrime."""
+def buildKB(seed=None):
+    """Construit la KB (entites + regles seulement -- AUCUN fait
+    d'intrigue) ainsi que le monde cache (World) et le pont (Discovery)
+    qui les relie. Les faits de scénario doivent être découvert
+    en jouant, via discovery.on_enter_room / examine_body /
+    interrogate_alibi / tell_clue.
+
+    seed=None (par defaut) : génère une nouvelle enquête aleatoire à
+    chaque call. seed=<int> : regénère exactement la même enquete pour
+    cette valeur -> pratique pour rejouer/debug.
+    """
     KB = CrimeKB(facts.PERSONS, facts.WEAPONS, facts.ROOMS)
+    world = World.random(seed)
+    discovery = Discovery(world, KB)
+    return KB, world, discovery
 
-    for fact in facts.BASE_FACTS:
-        KB.tell(fact)
 
-    crimeHour = KB.getCrimeHour()
-    if crimeHour is not None:
-        KB.tell(f"UneHeureApresCrime({crimeHour + 1})")
-
-    return KB
-
+DEMO_SEED = 12345  # arbitraire, juste pour un affichage reproductible ci-dessous
 
 if __name__ == "__main__":
-    KB = buildKB()
+    # Demo/documentation only 
+    print(f"=== Enquete de demon (seed={DEMO_SEED}) ===")
+    KB, world, discovery = buildKB(DEMO_SEED)
 
-    print("Faits de depart:")
-    for fact in facts.BASE_FACTS:
+    print("Verite terrain (debug -- normalement cache du joueur) :")
+    for fact in world.truth_facts():
         print(" -", fact)
+
+    print("\n-- Simulation d'une exploration complete pour valider la deduction --")
+    for room in world.rooms:
+        for msg in discovery.on_enter_room(room):
+            print(" ", msg)
+
+    print(discovery.examine_body(world.victim, ask_yes_no=lambda q: True))
+    for suspect in world.alibis:
+        print(discovery.interrogate_alibi(suspect, ask_yes_no=lambda q: True))
 
     print("\nVictime :", KB.getVictim())
     print("Piece du crime :", KB.getCrimeRoom())
