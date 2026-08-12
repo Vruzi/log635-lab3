@@ -29,6 +29,7 @@ Deplacement : a, s, d, w, ou les fleches du clavier.
 Questions fixes : suspect / meurtrier / coupable, innocent, victime, arme, piece, heure, bilan.
 Questions dynamiques : "qui possede <arme>", "qui est dans <piece>", "ou est <personne>".
 Actions d'enquete : "examiner <personne>" (corps), "interroger <personne>" (alibi).
+Accusation : "<personne> est le meurtrier/coupable" -- termine le jeu si c'est correct.
 Carte : "carte" ou "map" -- affiche ce que vous avez decouvert jusqu'ici.
 """
 
@@ -122,6 +123,24 @@ def investigation(texte, kb):
     return None
 
 
+def accusation(texte, kb):
+    # "<personne> est le meurtrier/coupable" : une accusation, pas juste une
+    # question sur les suspects. Correcte si <personne> fait partie des
+    # suspects actuels de la KB -- dans ce cas, le jeu se termine.
+    texte_norm = sans_accents(texte).lower()
+    if not any(mot in texte_norm for mot in ["meurtrier", "coupable"]):
+        return None
+
+    personne = trouve_entite(texte_norm, kb.persons)
+    if not personne:
+        return None
+
+    suspects = {str(s) for s in kb.getSuspects()}
+    if personne in suspects:
+        return f"Felicitations, l'enquete est resolue : {personne} est bien le coupable !", True
+    return f"Ce n'est pas {personne}. L'enquete continue.", False
+
+
 def action_enquete(texte, world, discovery, current_room=None):
     # Actions qui font progresser la decouverte : examiner un corps,
     # interroger un suspect. Retourne un message ou None si `texte` ne
@@ -190,6 +209,14 @@ def analyser_input_utilisateur(enqueteur, kb, world, discovery):
     action = action_enquete(entree, world, discovery, current_room=enqueteur.current_room)
     if action is not None:
         print(action)
+        return None
+
+    verdict = accusation(entree, kb)
+    if verdict is not None:
+        message, correct = verdict
+        print(message)
+        if correct:
+            exit()
         return None
 
     reponse = investigation(entree, kb)
